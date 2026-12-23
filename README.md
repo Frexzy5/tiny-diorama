@@ -1,6 +1,10 @@
-# Tiny Diorama
+<p align="center">
+  <img src="docs/logo.png" width="160" alt="Tiny Diorama logo">
+</p>
 
-Press a key and your surroundings become a small model on a stand. Turn it, light it, and save it as a photo or video.
+<h1 align="center">Tiny Diorama</h1>
+
+<p align="center">Press a key and your surroundings become a small model on a stand. Turn it, light it, and save it as a photo or video.</p>
 
 <p align="center">
   <img src="docs/snow-globe.webp" width="640" alt="A village in a rotating snow globe">
