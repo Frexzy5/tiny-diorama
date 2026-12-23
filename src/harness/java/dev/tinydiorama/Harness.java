@@ -69,6 +69,13 @@ public class Harness implements ClientModInitializer {
 				s("cave32", 32, Settings.Shape.ROUND, Settings.Light.DAY, Settings.Backdrop.DARK, "")));
 			places.add(new Place("nether", new String[]{"execute in the_nether run tp @a 0 70 0", "execute in the_nether run fill -4 69 -4 4 69 4 netherrack", "execute in the_nether run fill -4 70 -4 4 74 4 air", "execute in the_nether run fill 2 69 -3 4 69 3 lava"}, 160,
 				s("nether48", 48, Settings.Shape.SQUARE, Settings.Light.WORLD, Settings.Backdrop.DARK, "")));
+			if (Boolean.getBoolean("harness.fair")) {
+				places.removeIf(p -> p.name.equals("nether"));
+				for (int i = 0; i < places.size(); i++) if (places.get(i).shots.length > 0) {
+					Place p = places.get(i);
+					places.set(i, new Place(p.name, p.commands, p.delay, s("own48", 48, Settings.Shape.SQUARE, Settings.Light.DAY, Settings.Backdrop.STUDIO, ""), s("server48", 48, Settings.Shape.SQUARE, Settings.Light.DAY, Settings.Backdrop.STUDIO, "")));
+				}
+			}
 			log("village " + at);
 		}
 		if (place < 0 || skip || (places.get(place).shots.length > 0 && shot >= places.get(place).shots.length && phase == 0)) {
@@ -86,6 +93,7 @@ public class Harness implements ClientModInitializer {
 		String name = places.get(place).name + "_" + s.name;
 		if (phase == 0) {
 			if (shot == 0) { mc.gameRenderer.mainCamera(); screenshot(mc, name + "_world"); }
+			if (Boolean.getBoolean("harness.fair")) { boolean server = s.name.startsWith("server"); Snapshot.onServer = () -> server; }
 			Settings.blur = 0.4F; Settings.figures = true; Settings.size = s.size; Settings.shape = s.shape; Settings.light = s.light; Settings.backdrop = s.backdrop;
 			KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey("key.keyboard.f9"));
 			opened = System.currentTimeMillis(); phase = 1; return;

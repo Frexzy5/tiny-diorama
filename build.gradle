@@ -22,6 +22,7 @@ sourceSets { harness { compileClasspath += main.compileClasspath + main.output; 
 loom {
 	runs {
 		harness { client(); source sourceSets.harness; ideConfigGenerated = false; runDir = 'run/min'; programArgs '--width', '1280', '--height', '720' }
+		harnessFair { client(); source sourceSets.harness; ideConfigGenerated = false; runDir = 'run/min'; vmArg '-Dharness.fair=true'; programArgs '--width', '1280', '--height', '720' }
 		harnessFull { client(); source sourceSets.harness; ideConfigGenerated = false; runDir = 'run/full'; vmArg '-Dharness.production=true'; programArgs '--width', '1280', '--height', '720' }
 	}
 }
