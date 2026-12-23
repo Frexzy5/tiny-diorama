@@ -10,7 +10,7 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /** What was chosen in the photo mode; kept between sessions. */
 final class Settings {
-	static final int[] SIZES = {16, 24, 32, 48, 64, 80, 96, 128};
+	static final int[] SIZES = {16, 24, 32, 48, 64, 80, 96, 128, 160, 192, 256};
 
 	enum Shape { SQUARE, ROUND, GLOBE }
 

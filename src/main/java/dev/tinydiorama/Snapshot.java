@@ -280,6 +280,12 @@ final class Snapshot implements BlockAndTintGetter {
 		return section == null ? AIR : section.get(wx & 15, wy & 15, wz & 15);
 	}
 
+	/** Real sky light, from the copy where there is one. */
+	int skyLight(BlockPos pos) {
+		DataLayer data = this.skyLight[this.sectionIndex((pos.getX() >> 4) - this.secX, (pos.getY() >> 4) - this.secY, (pos.getZ() >> 4) - this.secZ)];
+		return data == null ? this.level.getBrightness(LightLayer.SKY, pos) : data.get(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+	}
+
 	private void addBlockEntities(LevelChunk chunk, Vec3 camera) {
 		for (BlockEntity blockEntity : List.copyOf(chunk.getBlockEntities().values())) {
 			BlockPos pos = blockEntity.getBlockPos();
