@@ -1,36 +1,37 @@
 package dev.tinydiorama;
 
-import com.mojang.blaze3d.GpuFormat;
-import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.ProjectionType;
-import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
-import com.mojang.blaze3d.pipeline.BindGroupLayout;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.shaders.UniformType;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.PoseStack;
-import java.util.Optional;
-import java.util.OptionalDouble;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import net.minecraft.client.renderer.Lightmap;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.LightmapRenderState;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -69,25 +70,25 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 	private static final RenderPipeline BACKDROP = pipeline("backdrop", GpuFormat.RGBA8_UNORM)
 			.withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true)).build();
 	private static final RenderPipeline COMPOSE = pipeline("compose", GpuFormat.RGBA16_FLOAT)
-			.withBindGroupLayout(BindGroupLayout.builder().withSampler("ColorSampler").withSampler("DepthSampler").withSampler("ShadowSampler").build()).build();
+			.withBindGroupLayout(BindGroupLayout.builder().withUniform("ColorSampler", UniformType.COMBINED_IMAGE_SAMPLER).withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER).withUniform("ShadowSampler", UniformType.COMBINED_IMAGE_SAMPLER).build()).build();
 	private static final RenderPipeline LENS = pipeline("lens", GpuFormat.RGBA8_UNORM)
-			.withBindGroupLayout(BindGroupLayout.builder().withSampler("SceneSampler").withSampler("GlowSampler").build()).build();
+			.withBindGroupLayout(BindGroupLayout.builder().withUniform("SceneSampler", UniformType.COMBINED_IMAGE_SAMPLER).withUniform("GlowSampler", UniformType.COMBINED_IMAGE_SAMPLER).build()).build();
 	private static final RenderPipeline GLOW_BRIGHT = pipeline("glow_bright", GpuFormat.RGBA16_FLOAT)
-			.withBindGroupLayout(BindGroupLayout.builder().withSampler("LampSampler").withSampler("SceneSampler").build()).build();
+			.withBindGroupLayout(BindGroupLayout.builder().withUniform("LampSampler", UniformType.COMBINED_IMAGE_SAMPLER).withUniform("SceneSampler", UniformType.COMBINED_IMAGE_SAMPLER).build()).build();
 	private static final RenderPipeline GLOW_ACROSS = pipeline("glow_blur", GpuFormat.RGBA16_FLOAT)
-			.withBindGroupLayout(BindGroupLayout.builder().withSampler("GlowSampler").build()).build();
+			.withBindGroupLayout(BindGroupLayout.builder().withUniform("GlowSampler", UniformType.COMBINED_IMAGE_SAMPLER).build()).build();
 	private static final RenderPipeline GLOW_DOWN = pipeline("glow_blur", GpuFormat.RGBA16_FLOAT)
 			.withLocation(Identifier.fromNamespaceAndPath("tiny-diorama", "glow_blur_vertical")).withShaderDefine("VERTICAL")
-			.withBindGroupLayout(BindGroupLayout.builder().withSampler("GlowSampler").build()).build();
+			.withBindGroupLayout(BindGroupLayout.builder().withUniform("GlowSampler", UniformType.COMBINED_IMAGE_SAMPLER).build()).build();
 	private static final RenderPipeline SNOW = pipeline("snow", GpuFormat.RGBA8_UNORM)
 			.withVertexShader(Identifier.fromNamespaceAndPath("tiny-diorama", "snow")).withCull(false)
 			.withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true)).build();
 
 	private static RenderPipeline.Builder pipeline(String name, GpuFormat output) {
 		Identifier id = Identifier.fromNamespaceAndPath("tiny-diorama", name);
-		return RenderPipeline.builder().withLocation(id).withVertexShader("core/screenquad").withFragmentShader(id)
+		return RenderPipeline.builder().withLocation(id).withVertexShader(Identifier.fromNamespaceAndPath("tiny-diorama", "screen")).withFragmentShader(id)
 				.withBindGroupLayout(SCENE_INFO)
-				.withColorTargetState(new ColorTargetState(Optional.empty(), output, ColorTargetState.WRITE_ALL))
+				.withColorTargetState(Gpu.target(output))
 				.withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
 	}
 
@@ -97,11 +98,11 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 			int height = outputHeight * detail;
 			int glowWidth = Math.max(1, outputWidth / GLOW_SCALE);
 			int glowHeight = Math.max(1, outputHeight / GLOW_SCALE);
-			return new Targets(new TextureTarget("Tiny Diorama model", width, height, true, GpuFormat.RGBA8_UNORM),
-					new TextureTarget("Tiny Diorama composed", width, height, false, GpuFormat.RGBA16_FLOAT),
-					new TextureTarget("Tiny Diorama lamps", width, height, false, GpuFormat.RGBA8_UNORM),
-					new TextureTarget("Tiny Diorama glow", glowWidth, glowHeight, false, GpuFormat.RGBA16_FLOAT),
-					new TextureTarget("Tiny Diorama glow swap", glowWidth, glowHeight, false, GpuFormat.RGBA16_FLOAT));
+			return new Targets(new TextureTarget("Tiny Diorama model", width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT),
+					new TextureTarget("Tiny Diorama composed", width, height, GpuFormat.RGBA16_FLOAT, null),
+					new TextureTarget("Tiny Diorama lamps", width, height, GpuFormat.RGBA8_UNORM, null),
+					new TextureTarget("Tiny Diorama glow", glowWidth, glowHeight, GpuFormat.RGBA16_FLOAT, null),
+					new TextureTarget("Tiny Diorama glow swap", glowWidth, glowHeight, GpuFormat.RGBA16_FLOAT, null));
 		}
 
 		boolean fits(int width, int height) {
@@ -133,6 +134,7 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 			GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, UBO_SIZE);
 	private final Lightmap lightmap = new Lightmap();
 	private @Nullable Targets targets;
+	private @Nullable RenderTarget picture;
 	private @Nullable Targets videoTargets;
 	private @Nullable RenderTarget videoFrame;
 	private @Nullable RenderTarget shadowMap;
@@ -157,6 +159,10 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 		if (this.targets != null) {
 			this.targets.close();
 			this.targets = null;
+		}
+		if (this.picture != null) {
+			this.picture.destroyBuffers();
+			this.picture = null;
 		}
 		this.releaseVideo();
 		if (this.shadowMap != null) {
@@ -192,11 +198,17 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 		if (state.scene().isClosed()) {
 			return;
 		}
-		GpuTextureView output = RenderSystem.outputColorTextureOverride;
-		GpuTextureView outputDepth = RenderSystem.outputDepthTextureOverride;
-		int width = output.getWidth(0);
-		int height = output.getHeight(0);
 		Minecraft mc = Minecraft.getInstance();
+		int guiScale = mc.getWindow().getGuiScale();
+		int width = (state.x1() - state.x0()) * guiScale;
+		int height = (state.y1() - state.y0()) * guiScale;
+		if (this.picture == null || this.picture.width != width || this.picture.height != height) {
+			if (this.picture != null) {
+				this.picture.destroyBuffers();
+			}
+			this.picture = new TextureTarget("Tiny Diorama picture", width, height, GpuFormat.RGBA8_UNORM, null);
+		}
+		GpuTextureView output = this.picture.getColorTextureView();
 		Studio studio = this.setupLight(mc);
 		activeLightmap = this.lightmap.getTextureView();
 		mc.gameRenderer.lighting().setupFor(Lighting.Entry.LEVEL);
@@ -223,16 +235,25 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 		} finally {
 			activeLightmap = null;
 			mc.gameRenderer.lighting().setupFor(Lighting.Entry.ITEMS_3D);
-			RenderSystem.outputColorTextureOverride = output;
-			RenderSystem.outputDepthTextureOverride = outputDepth;
 		}
+	}
+
+	/** The game keeps the texture it made for us to itself, so the picture is drawn into our own and shown from there. */
+	@Override
+	protected void blitTexture(DioramaRenderState state, GuiRenderState gui) {
+		if (this.picture == null) {
+			return;
+		}
+		gui.addBlitToCurrentLayer(new BlitRenderState(Gpu.GUI,
+				TextureSetup.singleTexture(this.picture.getColorTextureView(), RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST)),
+				state.pose(), state.x0(), state.y0(), state.x1(), state.y1(), 0.0F, 1.0F, 1.0F, 0.0F, -1, state.scissorArea(), null));
 	}
 
 	private void film(DioramaScene scene, VideoRecorder video, Studio studio) {
 		if (this.videoTargets == null) {
 			int max = RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSize();
 			this.videoTargets = Targets.create(video.width, video.height, Math.max(video.width, video.height) * 2 <= max ? 2 : 1);
-			this.videoFrame = new TextureTarget("Tiny Diorama video", video.width, video.height, false, GpuFormat.RGBA8_UNORM);
+			this.videoFrame = new TextureTarget("Tiny Diorama video", video.width, video.height, GpuFormat.RGBA8_UNORM, null);
 		}
 		for (int i = 0; i < VIDEO_FRAMES_AT_ONCE && video.wantsFrame(); i++) {
 			this.render(scene, video.camera(), video.focus, video.time(), studio, this.videoTargets, this.videoFrame.getColorTextureView(),
@@ -254,7 +275,7 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 		RenderTarget photo = null;
 		try {
 			big = Targets.create(width, height, detail);
-			photo = new TextureTarget("Tiny Diorama photo", width, height, false, GpuFormat.RGBA8_UNORM);
+			photo = new TextureTarget("Tiny Diorama photo", width, height, GpuFormat.RGBA8_UNORM, null);
 			float time = Util.getMillis() % VideoRecorder.LOOP_MS / (float)VideoRecorder.LOOP_MS;
 			this.render(state.scene(), state.camera(), state.focus(), time, studio, big, photo.getColorTextureView(), width, height, 260);
 			RenderTarget finished = photo;
@@ -381,20 +402,21 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 		}
 		if (this.shadowMap == null) {
 			int size = Math.min(SHADOW_SIZE, RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSize());
-			this.shadowMap = new TextureTarget("Tiny Diorama shadow map", size, size, true, GpuFormat.RGBA8_UNORM);
+			this.shadowMap = new TextureTarget("Tiny Diorama shadow map", size, size, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
 		}
-		RenderSystem.getDevice().createCommandEncoder()
-				.clearColorAndDepthTextures(this.shadowMap.getColorTexture(), new Vector4f(), this.shadowMap.getDepthTexture(), 0.0);
 		RenderSystem.setProjectionMatrix(this.shadowProjection.getBuffer(shadowProjection(scene)), ProjectionType.ORTHOGRAPHIC);
-		RenderSystem.outputColorTextureOverride = this.shadowMap.getColorTextureView();
-		RenderSystem.outputDepthTextureOverride = this.shadowMap.getDepthTextureView();
 		Matrix4fStack modelView = RenderSystem.getModelViewStack();
 		modelView.pushMatrix();
 		try {
 			modelView.set(shadowView(scene, studio));
-			scene.mesh.drawOpaque();
+			DioramaMesh.Draw blocks = scene.mesh.opaque();
 			DioramaCamera fromSun = new DioramaCamera(0.0F, 60.0F, scene.radius() * 2.0F, scene.centerXZ(), scene.centerY(), scene.centerXZ());
-			drawFigures(scene, fromSun);
+			try (FeatureRenderDispatcher.PreparedFrame figures = prepareFigures(scene, fromSun);
+					RenderPass pass = Gpu.pass("Tiny Diorama shadow map", this.shadowMap.getColorTextureView(), this.shadowMap.getDepthTextureView(), true)) {
+				blocks.run(pass);
+				RenderSystem.bindDefaultUniforms(pass);
+				FeatureRenderDispatcher.renderAllFeatures(pass, figures);
+			}
 		} finally {
 			modelView.popMatrix();
 		}
@@ -440,79 +462,82 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 		}
 
 		RenderTarget model = into.model;
-		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Tiny Diorama backdrop",
-				model.getColorTextureView(), Optional.of(new Vector4f()), model.getDepthTextureView(), OptionalDouble.of(0.0))) {
-			pass.setPipeline(BACKDROP);
+		try (RenderPass pass = Gpu.pass("Tiny Diorama backdrop", model.getColorTextureView(), model.getDepthTextureView(), true)) {
+			Gpu.setPipeline(pass, BACKDROP);
 			pass.setUniform("SceneInfo", this.sceneInfo);
 			pass.draw(3, 1, 0, 0);
 		}
 
 		RenderSystem.setProjectionMatrix(this.viewProjection.getBuffer(projection), ProjectionType.PERSPECTIVE);
-		RenderSystem.outputColorTextureOverride = model.getColorTextureView();
-		RenderSystem.outputDepthTextureOverride = model.getDepthTextureView();
 		Matrix4fStack modelView = RenderSystem.getModelViewStack();
 		modelView.pushMatrix();
 		try {
 			modelView.set(view);
-			scene.mesh.drawOpaque();
-			drawFigures(scene, camera);
-			scene.mesh.drawTranslucent(new Vector3f(direction).negate());
+			DioramaMesh.Draw blocks = scene.mesh.opaque();
+			DioramaMesh.Draw glass = scene.mesh.translucent(new Vector3f(direction).negate());
+			try (FeatureRenderDispatcher.PreparedFrame figures = prepareFigures(scene, camera);
+					RenderPass pass = Gpu.pass("Tiny Diorama model", model.getColorTextureView(), model.getDepthTextureView(), false)) {
+				blocks.run(pass);
+				RenderSystem.bindDefaultUniforms(pass);
+				FeatureRenderDispatcher.renderAllFeatures(pass, figures);
+				glass.run(pass);
+			}
 
 			// The lamps once more on their own, hidden by whatever stands in front of them.
+			DioramaMesh.Draw lamps = scene.mesh.lamps();
 			RenderSystem.getDevice().createCommandEncoder().clearColorTexture(into.lamps.getColorTexture(), new Vector4f());
-			RenderSystem.outputColorTextureOverride = into.lamps.getColorTextureView();
-			scene.mesh.drawLamps();
+			try (RenderPass pass = Gpu.pass("Tiny Diorama lamps", into.lamps.getColorTextureView(), model.getDepthTextureView(), false)) {
+				lamps.run(pass);
+			}
 		} finally {
 			modelView.popMatrix();
 		}
 		if (scene.isGlobe()) {
-			try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Tiny Diorama snow",
-					model.getColorTextureView(), Optional.empty(), model.getDepthTextureView(), OptionalDouble.empty())) {
-				pass.setPipeline(SNOW);
+			try (RenderPass pass = Gpu.pass("Tiny Diorama snow", model.getColorTextureView(), model.getDepthTextureView(), false)) {
+				Gpu.setPipeline(pass, SNOW);
 				pass.setUniform("SceneInfo", this.sceneInfo);
 				pass.draw(SNOWFLAKES * 6, 1, 0, 0);
 			}
 		}
 
 		var samplers = RenderSystem.getSamplerCache();
-		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Tiny Diorama shadows",
-				into.composed.getColorTextureView(), Optional.empty())) {
-			pass.setPipeline(COMPOSE);
+		try (RenderPass pass = Gpu.pass("Tiny Diorama shadows", into.composed.getColorTextureView(), null, false)) {
+			Gpu.setPipeline(pass, COMPOSE);
 			pass.setUniform("SceneInfo", this.sceneInfo);
-			pass.bindTexture("ColorSampler", model.getColorTextureView(), samplers.getClampToEdge(FilterMode.NEAREST));
-			pass.bindTexture("DepthSampler", model.getDepthTextureView(), samplers.getClampToEdge(FilterMode.NEAREST));
-			pass.bindTexture("ShadowSampler", this.shadowMap.getDepthTextureView(), samplers.getClampToEdge(FilterMode.NEAREST));
+			pass.setUniform("ColorSampler", model.getColorTextureView(), samplers.getClampToEdge(FilterMode.NEAREST));
+			pass.setUniform("DepthSampler", model.getDepthTextureView(), samplers.getClampToEdge(FilterMode.NEAREST));
+			pass.setUniform("ShadowSampler", this.shadowMap.getDepthTextureView(), samplers.getClampToEdge(FilterMode.NEAREST));
 			pass.draw(3, 1, 0, 0);
 		}
 		this.blend(GLOW_BRIGHT, into.glow, pass -> {
-			pass.bindTexture("LampSampler", into.lamps.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR));
-			pass.bindTexture("SceneSampler", into.composed.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR));
+			pass.setUniform("LampSampler", into.lamps.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR));
+			pass.setUniform("SceneSampler", into.composed.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR));
 		});
 		this.blend(GLOW_ACROSS, into.glowSwap,
-				pass -> pass.bindTexture("GlowSampler", into.glow.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR)));
+				pass -> pass.setUniform("GlowSampler", into.glow.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR)));
 		this.blend(GLOW_DOWN, into.glow,
-				pass -> pass.bindTexture("GlowSampler", into.glowSwap.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR)));
-		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Tiny Diorama lens", output, Optional.empty())) {
-			pass.setPipeline(LENS);
+				pass -> pass.setUniform("GlowSampler", into.glowSwap.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR)));
+		try (RenderPass pass = Gpu.pass("Tiny Diorama lens", output, null, false)) {
+			Gpu.setPipeline(pass, LENS);
 			pass.setUniform("SceneInfo", this.sceneInfo);
-			pass.bindTexture("SceneSampler", into.composed.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR));
-			pass.bindTexture("GlowSampler", into.glow.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR));
+			pass.setUniform("SceneSampler", into.composed.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR));
+			pass.setUniform("GlowSampler", into.glow.getColorTextureView(), samplers.getClampToEdge(FilterMode.LINEAR));
 			pass.draw(3, 1, 0, 0);
 		}
 	}
 
 	/** Fills a whole texture from others. */
 	private void blend(RenderPipeline pipeline, RenderTarget into, Consumer<RenderPass> textures) {
-		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Tiny Diorama glow",
-				into.getColorTextureView(), Optional.empty())) {
-			pass.setPipeline(pipeline);
+		try (RenderPass pass = Gpu.pass("Tiny Diorama glow", into.getColorTextureView(), null, false)) {
+			Gpu.setPipeline(pass, pipeline);
 			pass.setUniform("SceneInfo", this.sceneInfo);
 			textures.accept(pass);
 			pass.draw(3, 1, 0, 0);
 		}
 	}
 
-	private static void drawFigures(DioramaScene scene, DioramaCamera camera) {
+	/** Has to be closed after drawing. */
+	private static FeatureRenderDispatcher.PreparedFrame prepareFigures(DioramaScene scene, DioramaCamera camera) {
 		Minecraft mc = Minecraft.getInstance();
 		Snapshot world = scene.world;
 		SubmitNodeStorage storage = new SubmitNodeStorage();
@@ -547,7 +572,7 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 				}
 			});
 		}
-		mc.gameRenderer.featureRenderDispatcher().renderAllFeatures(storage);
+		return mc.gameRenderer.featureRenderDispatcher().prepareFrame(storage);
 	}
 
 	@Override

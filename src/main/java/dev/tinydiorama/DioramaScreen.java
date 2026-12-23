@@ -1,5 +1,6 @@
 package dev.tinydiorama;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -23,7 +24,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 /** The photo mode: shows the miniature on the whole screen, with a small menu on the left. */
 final class DioramaScreen extends Screen {
@@ -388,7 +388,7 @@ final class DioramaScreen extends Screen {
 			return true;
 		}
 		this.setFocused(null);
-		if (this.scene != null && (event.button() == 0 || event.button() == 1)) {
+		if (this.scene != null && (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT)) {
 			this.dragButton = event.button();
 			this.dragged = 0.0;
 			return true;
@@ -402,7 +402,7 @@ final class DioramaScreen extends Screen {
 			return super.mouseDragged(event, dx, dy);
 		}
 		this.dragged += Math.abs(dx) + Math.abs(dy);
-		if (this.dragButton == 0) {
+		if (this.dragButton == InputConstants.MOUSE_BUTTON_LEFT) {
 			this.yaw = Mth.wrapDegrees(this.yaw + (float)dx * 0.5F);
 			this.pitch = Mth.clamp(this.pitch + (float)dy * 0.5F, 3.0F, 89.0F);
 		} else {
@@ -421,7 +421,7 @@ final class DioramaScreen extends Screen {
 	public boolean mouseReleased(MouseButtonEvent event) {
 		if (this.dragButton == event.button()) {
 			this.dragButton = -1;
-			if (event.button() == 0 && this.dragged < 3.0 && this.scene != null) {
+			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.dragged < 3.0 && this.scene != null) {
 				this.focusAt(event.x(), event.y());
 			}
 			return true;
@@ -472,7 +472,7 @@ final class DioramaScreen extends Screen {
 			this.moveCutout(event.isRight() ? 1 : event.isLeft() ? -1 : 0, event.isUp() ? 1 : event.isDown() ? -1 : 0);
 			return true;
 		}
-		if (event.key() == GLFW.GLFW_KEY_H) {
+		if (event.key() == InputConstants.KEY_H) {
 			this.menuHidden = !this.menuHidden;
 			this.updateMenu();
 			return true;

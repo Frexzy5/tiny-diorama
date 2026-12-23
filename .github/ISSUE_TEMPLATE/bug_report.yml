@@ -11,7 +11,7 @@ body:
   - type: input
     attributes:
       label: Versions
-      placeholder: Tiny Diorama 1.1.0, Minecraft 26.2, Windows 11
+      placeholder: Tiny Diorama 1.1.0, Minecraft 26.3, Windows 11
     validations:
       required: true
   - type: textarea

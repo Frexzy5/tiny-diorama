@@ -120,7 +120,7 @@ public class Harness implements ClientModInitializer {
 		}
 		if (phase == 10) { // holds the arrow keys like key repeat does
 			if (move == 0) log(name + " before origin " + scene.world.originX + "/" + scene.world.originZ);
-			if (move < 30) { key(mc, move < 15 ? 265 : 262, move == 0 ? 1 : 2); move++; return; }
+			if (move < 30) { key(mc, move < 15 ? 82 : 79, move == 0 ? 1 : 2); move++; return; }
 			if ((boolean)field(screen, "building")) return;
 			log(name + " moved origin " + scene.world.originX + "/" + scene.world.originZ + " shift " + field(screen, "shiftX") + "/" + field(screen, "shiftZ") + " scene " + scene.world.shiftX + "/" + scene.world.shiftZ + " zoom " + field(screen, "zoom"));
 			phase = 11; wait = 6; return;
@@ -131,7 +131,7 @@ public class Harness implements ClientModInitializer {
 		if (phase == 20) {
 			VideoRecorder video = (VideoRecorder)field(screen, "video"); long ms = System.currentTimeMillis() - opened;
 			if (ms > 90000) throw new IllegalStateException("video slow");
-			if (s.act.equals("cancel")) { if (ms < 700) return; log(name + " percent " + video.percent()); key(mc, 256, 1); log(name + " canceled video=" + field(screen, "video") + " open=" + (mc.gui.screen() == screen)); phase = 6; wait = 10; return; }
+			if (s.act.equals("cancel")) { if (ms < 700) return; log(name + " percent " + video.percent()); key(mc, 41, 1); log(name + " canceled video=" + field(screen, "video") + " open=" + (mc.gui.screen() == screen)); phase = 6; wait = 10; return; }
 			if (video != null) { if (!video.isFilming() && filmed == 0) { filmed = ms; } if (ms > 2000 && !shown) { shown = true; screenshot(mc, name + "_filming"); } return; }
 			log(name + " filmed after " + filmed + " ms, saved after " + ms + " ms, fps " + mc.getFps()); phase = 6; wait = 2; return;
 		}
@@ -139,16 +139,16 @@ public class Harness implements ClientModInitializer {
 	}
 
 	int move; long filmed; boolean shown;
-	void key(Minecraft mc, int key, int action) throws Exception { call(mc.keyboardHandler, "keyPress", mc.getWindow().handle(), action, new KeyEvent(key, 0, 0)); }
+	void key(Minecraft mc, int key, int action) throws Exception { call(mc.keyboardHandler, "keyPress", mc.getWindow().handle(), action == 2 ? -1 : action, new KeyEvent(key, 0, 0)); }
 	void press(Minecraft mc, DioramaScreen screen, String text) throws Exception {
 		for (var c : List.copyOf(screen.children())) if (c instanceof net.minecraft.client.gui.components.Button b && b.getMessage().getString().equals(text)) { mouse(mc, mc.getWindow().handle(), (b.getX() + 20) * mc.getWindow().getGuiScale(), (b.getY() + 5) * mc.getWindow().getGuiScale(), 0, 0, 0); return; }
 		throw new IllegalStateException("no button " + text);
 	}
 
 	void mouse(Minecraft mc, long w, double x, double y, int button, double dx, double dy) throws Exception {
-		call(mc.mouseHandler, "onMove", w, x, y); call(mc.mouseHandler, "handleAccumulatedMovement");
-		call(mc.mouseHandler, "onButton", w, new MouseButtonInfo(button, 0), 1);
-		if (dx != 0 || dy != 0) { call(mc.mouseHandler, "onMove", w, x + dx, y + dy); call(mc.mouseHandler, "handleAccumulatedMovement"); }
-		call(mc.mouseHandler, "onButton", w, new MouseButtonInfo(button, 0), 0);
+		call(mc.mouseHandler, "onMove", w, x, y, 0.0, 0.0); call(mc.mouseHandler, "handleAccumulatedMovement");
+		call(mc.mouseHandler, "onButton", w, new MouseButtonInfo(button == 0 ? 1 : 3, 0), 1);
+		if (dx != 0 || dy != 0) { call(mc.mouseHandler, "onMove", w, x + dx, y + dy, dx, dy); call(mc.mouseHandler, "handleAccumulatedMovement"); }
+		call(mc.mouseHandler, "onButton", w, new MouseButtonInfo(button == 0 ? 1 : 3, 0), 0);
 	}
 }

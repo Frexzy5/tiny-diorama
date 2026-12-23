@@ -1,8 +1,9 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <tiny-diorama:scene.glsl>
+#include <tiny-diorama:scene.glsl>
 
-out vec2 corner;
+layout(location = 0) out vec2 corner;
 
 const vec2 CORNERS[6] = vec2[](vec2(-1, -1), vec2(1, -1), vec2(1, 1), vec2(1, 1), vec2(-1, 1), vec2(-1, -1));
 
@@ -12,8 +13,8 @@ float random(int flake, float salt) {
 
 // Flakes that fall through the glass ball. Every one repeats after a full loop, so that videos can loop too.
 void main() {
-    int flake = gl_VertexID / 6;
-    corner = CORNERS[gl_VertexID % 6];
+    int flake = gl_VertexIndex / 6;
+    corner = CORNERS[gl_VertexIndex % 6];
     float turns = 1.0 + floor(random(flake, 1.0) * 2.0);
     float angle = random(flake, 2.0) * 6.2831853;
     float r = sqrt(random(flake, 3.0)) * Globe.y;

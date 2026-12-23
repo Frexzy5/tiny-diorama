@@ -1,13 +1,14 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <tiny-diorama:scene.glsl>
+#include <tiny-diorama:scene.glsl>
 
 uniform sampler2D LampSampler;
 uniform sampler2D SceneSampler;
 
-in vec2 texCoord;
+layout(location = 0) in vec2 texCoord;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 float peak(vec3 c) {
     return max(c.r, max(c.g, c.b));
