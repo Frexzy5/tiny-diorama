@@ -25,8 +25,6 @@
 
 ## Installation
 
-On servers, blocks that are out of sight, such as ores and closed caves, are shown as plain ground. Your own worlds are shown as they are.
-
 Requires Minecraft 26.2, [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api).
 Download the jar from [Releases](https://github.com/Frexzy5/tiny-diorama/releases/latest) and put it into your `mods` folder. The mod is client-side only.
 
@@ -49,10 +47,11 @@ Photos and videos are saved in your `screenshots` folder.
 
 ## Good to know
 
+- On servers, blocks that are out of sight, such as ores and closed caves, are shown as plain ground. Your own worlds are shown as they are.
 - Shader packs do not affect the model, it has its own lighting.
 - Particles and beacon beams are left out, and mobs stand still in videos.
 - Only loaded chunks can be shown.
-- Not tested yet: multiplayer servers, the End, and videos on Linux and macOS.
+- Not tested yet: version 1.1.1 on a real multiplayer server, and videos on Linux and macOS.
 
 ## Building
 
