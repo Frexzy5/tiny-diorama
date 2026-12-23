@@ -10,6 +10,7 @@
     "issues": "https://github.com/Frexzy5/tiny-diorama/issues"
   },
   "license": "MIT",
+  "icon": "assets/tiny-diorama/icon.png",
   "environment": "client",
   "entrypoints": { "client": ["dev.tinydiorama.TinyDiorama"] },
   "mixins": ["tiny-diorama.mixins.json"],

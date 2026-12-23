@@ -16,7 +16,7 @@
 
 ## Features
 
-- **Cut-outs** from 16 to 128 blocks: square, round, or in a snow globe with falling snow
+- **Cut-outs** from 16 to 256 blocks: square, round, or in a snow globe with falling snow
 - **Miniature look** with depth of field, soft shadows and glowing lamps
 - **Light and backdrop** to choose from, independent of the time of day in your world
 - **Photos** at least 2160 pixels high
@@ -43,7 +43,7 @@ Press <kbd>F9</kbd> in a world to open the photo mode. The key can be changed in
 | Arrow keys | Move the cut-out over the land |
 | <kbd>H</kbd> | Hide the menu |
 
-Photos and videos are saved in your `screenshots` folder.
+Photos and videos are saved in your `screenshots` folder. Click the message that appears afterwards to open the file or the folder.
 
 ## Good to know
 
