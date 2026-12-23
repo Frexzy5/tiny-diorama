@@ -1,0 +1,20 @@
+name: Bug report
+description: Something does not work or looks wrong
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What did you do, and what did you expect? A screenshot helps a lot.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Versions
+      placeholder: Tiny Diorama 1.1.0, Minecraft 26.2, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Log
+      description: Attach logs/latest.log or paste a link to it. It also lists your other mods.
