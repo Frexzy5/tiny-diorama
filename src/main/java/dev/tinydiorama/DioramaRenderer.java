@@ -56,6 +56,12 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 	/** The glow is soft, so it is computed at a fraction of the size. */
 	private static final int GLOW_SCALE = 4;
 	private static final int VIDEO_FRAMES_AT_ONCE = 2;
+	private static final int SAMPLES = 110;
+	/** Enough while the picture is moving; it is drawn again properly as soon as it stands still. */
+	private static final int SAMPLES_MOVING = 64;
+	/** Water and fire only change once per tick, so a still picture is not drawn more often than that. Snow falls smoothly. */
+	private static final long STILL_MS = 50L;
+	private static final long SNOW_MS = 16L;
 	private static final int UBO_SIZE;
 
 	static {
@@ -121,6 +127,15 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 	private record ShadowKey(DioramaScene scene, Settings.Light light, boolean figures) {
 	}
 
+	/** Everything that changes the picture, apart from animated blocks and the light of the world. */
+	private record View(DioramaScene scene, DioramaCamera camera, Vector3f focus, Settings.Light light, Settings.Backdrop backdrop, boolean figures,
+			float blur, float sharpArea) {
+		static View of(DioramaRenderState state) {
+			return new View(state.scene(), state.camera(), state.focus(), Settings.light, Settings.backdrop, Settings.figures, Settings.blur,
+					Settings.sharpArea);
+		}
+	}
+
 	/** How the chosen light looks. */
 	private record Studio(Vector3f sun, float shadow, Vector3f shadowColor, Vector3f table, Vector3f back, float brightness, float glow, float litGlow) {
 	}
@@ -139,6 +154,9 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 	private @Nullable RenderTarget videoFrame;
 	private @Nullable RenderTarget shadowMap;
 	private @Nullable ShadowKey shadowKey;
+	private @Nullable View lastView;
+	private boolean lastWasSharp;
+	private long lastDrawn;
 
 	DioramaRenderer() {
 		instance = this;
@@ -170,6 +188,7 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 			this.shadowMap = null;
 		}
 		this.shadowKey = null;
+		this.lastView = null;
 	}
 
 	private void releaseVideo() {
@@ -194,6 +213,17 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 	}
 
 	@Override
+	protected boolean textureIsReadyToBlit(DioramaRenderState state) {
+		return this.lastWasSharp && !state.photo() && state.video() == null && View.of(state).equals(this.lastView)
+				&& Util.getMillis() - this.lastDrawn < (state.scene().isGlobe() ? SNOW_MS : STILL_MS);
+	}
+
+	/** The photo mode fills the whole screen, so the world behind it need not be drawn. */
+	public static boolean coversWorld() {
+		return Minecraft.getInstance().gui.screen() instanceof DioramaScreen;
+	}
+
+	@Override
 	protected void renderToTexture(DioramaRenderState state, PoseStack pose, SubmitNodeCollector collector) {
 		if (state.scene().isClosed()) {
 			return;
@@ -209,6 +239,10 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 			this.picture = new TextureTarget("Tiny Diorama picture", width, height, GpuFormat.RGBA8_UNORM, null);
 		}
 		GpuTextureView output = this.picture.getColorTextureView();
+		View view = View.of(state);
+		this.lastWasSharp = view.equals(this.lastView);
+		this.lastView = view;
+		this.lastDrawn = Util.getMillis();
 		Studio studio = this.setupLight(mc);
 		activeLightmap = this.lightmap.getTextureView();
 		mc.gameRenderer.lighting().setupFor(Lighting.Entry.LEVEL);
@@ -223,7 +257,8 @@ public final class DioramaRenderer extends PictureInPictureRenderer<DioramaRende
 			}
 			VideoRecorder video = state.video();
 			float time = video != null && video.isFilming() ? video.time() : Util.getMillis() % VideoRecorder.LOOP_MS / (float)VideoRecorder.LOOP_MS;
-			this.render(state.scene(), state.camera(), state.focus(), time, studio, this.targets, output, width, height, 110);
+			this.render(state.scene(), state.camera(), state.focus(), time, studio, this.targets, output, width, height,
+					this.lastWasSharp ? SAMPLES : SAMPLES_MOVING);
 			if (video != null && video.isFilming()) {
 				this.film(state.scene(), video, studio);
 			} else {

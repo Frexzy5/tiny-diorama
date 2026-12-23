@@ -2,14 +2,17 @@ package dev.tinydiorama;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleFunction;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -20,6 +23,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import org.joml.Vector3f;
@@ -33,6 +37,11 @@ final class DioramaScreen extends Screen {
 	private static final long INTRO_MS = 900L;
 	private static final long REBUILD_DELAY_MS = 150L;
 	private static final long MESSAGE_MS = 5000L;
+	/** Longer when there is something to click on. */
+	private static final long FILE_MESSAGE_MS = 15000L;
+	private static final float MIN_ZOOM = 0.2F;
+	/** Opens a file or folder outside of the game. Replaced by the tests. */
+	static Consumer<Path> opener = path -> defaultHandleClickEvent(new ClickEvent.OpenFile(path.toFile()), Minecraft.getInstance(), null);
 	private static final ExecutorService WORKERS = pool("Tiny Diorama worker", Math.clamp(Runtime.getRuntime().availableProcessors() - 2, 1, 6));
 	private static final ExecutorService BUILDER = pool("Tiny Diorama builder", 1);
 
@@ -79,6 +88,8 @@ final class DioramaScreen extends Screen {
 	private double dragged;
 	private @Nullable Component message;
 	private long messageUntil;
+	/** The photo or video the message is about. */
+	private @Nullable Path messageFile;
 
 	DioramaScreen() {
 		super(Component.translatable("tiny-diorama.title"));
@@ -166,8 +177,50 @@ final class DioramaScreen extends Screen {
 	}
 
 	void showMessage(Component text) {
-		this.message = text;
-		this.messageUntil = Util.getMillis() + MESSAGE_MS;
+		this.messageFile = text.visit((style, part) -> style.getClickEvent() instanceof ClickEvent.OpenFile open
+				? Optional.of(open.file().toPath().toAbsolutePath().normalize()) : Optional.<Path>empty(), Style.EMPTY).orElse(null);
+		this.message = this.messageFile == null ? text : text.copy().append(" ").append(Component.translatable("tiny-diorama.click"));
+		this.messageUntil = Util.getMillis() + (this.messageFile == null ? MESSAGE_MS : FILE_MESSAGE_MS);
+	}
+
+	/** Where the game puts its screenshots; videos go there as well. */
+	private Path folder() {
+		return this.minecraft.gameDirectory.toPath().resolve("screenshots").toAbsolutePath().normalize();
+	}
+
+	/** The second line of the message. The end of a long path says more than its start. */
+	private Component folderLine() {
+		String path = this.messageFile.getParent().toString();
+		int room = this.width - 20 - this.font.width(Component.translatable("tiny-diorama.folder", "..."));
+		if (this.font.width(path) > room) {
+			path = "..." + this.font.plainSubstrByWidth(path, room, true);
+		}
+		return Component.translatable("tiny-diorama.folder", Component.literal(path).withStyle(ChatFormatting.UNDERLINE));
+	}
+
+	private void drawLine(GuiGraphicsExtractor graphics, Component text, int y) {
+		int width = this.font.width(text);
+		graphics.textWithBackdrop(this.font, text, (this.width - width) / 2, y, width, 0xFFFFFFFF);
+	}
+
+	private boolean isOver(Component text, int y, double mouseX, double mouseY) {
+		return Math.abs(mouseX - this.width / 2.0) <= this.font.width(text) / 2.0 + 2.0 && mouseY >= y - 2 && mouseY < y + this.font.lineHeight + 1;
+	}
+
+	/** Opens the photo or video, or the folder it is in. */
+	private boolean clickMessage(double mouseX, double mouseY) {
+		if (this.message == null || this.messageFile == null || this.video != null || Util.getMillis() >= this.messageUntil) {
+			return false;
+		}
+		if (this.isOver(this.message, this.height - 42, mouseX, mouseY)) {
+			opener.accept(this.messageFile);
+			return true;
+		}
+		if (this.isOver(this.folderLine(), this.height - 28, mouseX, mouseY)) {
+			opener.accept(this.messageFile.getParent());
+			return true;
+		}
+		return false;
 	}
 
 	private boolean isFilming() {
@@ -178,7 +231,7 @@ final class DioramaScreen extends Screen {
 		if (this.scene == null || this.video != null || this.building || this.rebuildAt != 0L) {
 			return;
 		}
-		Path file = this.minecraft.gameDirectory.toPath().resolve("screenshots").resolve("diorama_" + Util.getFilenameFormattedDateTime() + ".mp4");
+		Path file = this.folder().resolve("diorama_" + Util.getFilenameFormattedDateTime() + ".mp4");
 		this.introStart = 0L;
 		this.message = null;
 		this.video = new VideoRecorder(this.camera(), this.focus(), (float)this.width / this.height, file,
@@ -373,10 +426,14 @@ final class DioramaScreen extends Screen {
 			}
 			this.wasFilming = filming;
 			Component progress = Component.translatable(filming ? "tiny-diorama.filming" : "tiny-diorama.encoding", this.video.percent());
-			graphics.textWithBackdrop(this.font, progress, (this.width - this.font.width(progress)) / 2, this.height - 30, this.font.width(progress), 0xFFFFFFFF);
+			this.drawLine(graphics, progress, this.height - 30);
 		} else if (this.message != null && Util.getMillis() < this.messageUntil) {
-			graphics.textWithBackdrop(this.font, this.message, (this.width - this.font.width(this.message)) / 2, this.height - 30,
-					this.font.width(this.message), 0xFFFFFFFF);
+			if (this.messageFile == null) {
+				this.drawLine(graphics, this.message, this.height - 30);
+			} else {
+				this.drawLine(graphics, this.message, this.height - 42);
+				this.drawLine(graphics, this.folderLine(), this.height - 28);
+			}
 		} else if (!this.menuHidden) {
 			Component help = Component.translatable("tiny-diorama.help");
 			graphics.text(this.font, help, (this.width - this.font.width(help)) / 2, this.height - 13, 0xFFFFFFFF);
@@ -386,6 +443,9 @@ final class DioramaScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (this.isFilming()) {
+			return true;
+		}
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.clickMessage(event.x(), event.y())) {
 			return true;
 		}
 		if (super.mouseClicked(event, doubleClick)) {
@@ -457,7 +517,7 @@ final class DioramaScreen extends Screen {
 		if (super.mouseScrolled(x, y, scrollX, scrollY)) {
 			return true;
 		}
-		this.zoom = Mth.clamp(this.zoom * (float)Math.pow(1.15, scrollY), 0.5F, 12.0F);
+		this.zoom = Mth.clamp(this.zoom * (float)Math.pow(1.15, scrollY), MIN_ZOOM, 12.0F);
 		return true;
 	}
 

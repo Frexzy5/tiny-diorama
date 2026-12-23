@@ -25,6 +25,8 @@
   "tiny-diorama.filming": "Filming... %s%%   Esc: cancel",
   "tiny-diorama.encoding": "Saving video... %s%%",
   "tiny-diorama.video_saved": "Saved video as %s",
+  "tiny-diorama.click": "(click to open)",
+  "tiny-diorama.folder": "Folder: %s",
   "tiny-diorama.video_failed": "The video could not be saved, see the log (Linux and macOS need ffmpeg)",
   "tiny-diorama.reset": "Reset View",
   "tiny-diorama.done": "Done",

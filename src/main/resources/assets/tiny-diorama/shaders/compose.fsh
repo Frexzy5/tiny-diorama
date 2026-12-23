@@ -11,7 +11,7 @@ layout(location = 0) in vec2 texCoord;
 
 layout(location = 0) out vec4 fragColor;
 
-float occlusion(vec3 pos) {
+float occlusion(vec3 pos, bool empty) {
     vec3 normal = cross(dFdx(pos), dFdy(pos));
     float len = length(normal);
     normal = len > 0.0 ? normal / len : vec3(0.0, 1.0, 0.0);
@@ -23,6 +23,10 @@ float occlusion(vec3 pos) {
     float radius = (table ? 0.018 * Center.w + 0.15 : 0.07) / Look.z;
     vec4 clip = ShadowViewProj * vec4(pos + normal * 0.09 + SunDir.xyz * 0.05, 1.0);
     vec2 uv = clip.xy * 0.5 + 0.5;
+    // Nothing there, or nothing around that could cast a shadow.
+    if (empty || uv.x < -radius || uv.y < -radius || uv.x > 1.0 + radius || uv.y > 1.0 + radius) {
+        return 0.0;
+    }
     float own = textureDepth(clip.z);
     float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
     float hidden = 0.0;
@@ -90,10 +94,7 @@ void main() {
     vec3 color = texture(ColorSampler, texCoord).rgb;
     float depth = texture(DepthSampler, texCoord).r;
     vec3 pos = worldPosition(texCoord, max(depth, 0.00001));
-    float shadow = occlusion(pos) * SunDir.w;
-    if (depth <= 0.00001) {
-        shadow = 0.0;
-    }
+    float shadow = occlusion(pos, depth <= 0.00001) * SunDir.w;
     color *= mix(vec3(1.0), ShadowColor.rgb, shadow);
     float dist = dot(pos - CameraPos.xyz, CameraDir.xyz);
     if (Globe.w > 0.5) {

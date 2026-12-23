@@ -1,6 +1,6 @@
 package dev.tinydiorama;
 
-import java.util.ArrayDeque;
+import it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue;
 import java.util.BitSet;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -37,7 +37,7 @@ final class HiddenBlocks {
 		int height = world.height;
 		// How many steps further one may look from here, plus one; 0 is out of sight.
 		short[] open = new short[size * size * height];
-		ArrayDeque<Integer> queue = new ArrayDeque<>();
+		IntArrayFIFOQueue queue = new IntArrayFIFOQueue();
 		int px = player.getX() - world.originX;
 		int py = player.getY() - world.originY;
 		int pz = player.getZ() - world.originZ;
@@ -46,7 +46,7 @@ final class HiddenBlocks {
 		for (int y = py; y <= py + 1; y++) {
 			if (y >= 0 && y < height && world.inside(px, pz) && !world.stored(px, y, pz).isSolidRender()) {
 				open[this.index(px, y, pz)] = (short)(reach + 1);
-				queue.add(this.index(px, y, pz));
+				queue.enqueue(this.index(px, y, pz));
 			}
 		}
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -64,18 +64,18 @@ final class HiddenBlocks {
 				for (int y = height - 1; y >= 0; y--) {
 					boolean solid = world.stored(x, y, z).isSolidRender();
 					fromSky &= !solid;
-					if (!solid && (fromSky || level.getBrightness(LightLayer.SKY, pos.setY(y + world.originY)) > 0)) {
+					if (!solid && (fromSky || world.skyLight(pos.setY(y + world.originY)) > 0)) {
 						int i = this.index(x, y, z);
 						if (open[i] < REACH_FROM_DAYLIGHT + 1) {
 							open[i] = REACH_FROM_DAYLIGHT + 1;
-							queue.add(i);
+							queue.enqueue(i);
 						}
 					}
 				}
 			}
 		}
 		while (!queue.isEmpty()) {
-			int i = queue.poll();
+			int i = queue.dequeueInt();
 			int left = open[i] - 1;
 			if (left < 1) {
 				continue;
@@ -93,7 +93,7 @@ final class HiddenBlocks {
 				int n = this.index(nx, ny, nz);
 				if (open[n] < left && !world.stored(nx, ny, nz).isSolidRender()) {
 					open[n] = (short)left;
-					queue.add(n);
+					queue.enqueue(n);
 				}
 			}
 		}
