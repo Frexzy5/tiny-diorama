@@ -1,10 +1,11 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <tiny-diorama:scene.glsl>
+#include <tiny-diorama:scene.glsl>
 
-in vec2 corner;
+layout(location = 0) in vec2 corner;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 void main() {
     if (dot(corner, corner) > 1.0) {

@@ -1,9 +1,9 @@
 package dev.tinydiorama;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -91,7 +91,8 @@ final class VideoRecorder {
 					(long)this.width * this.height * 4);
 		}
 		GpuBuffer target = buffer;
-		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(picture, target, 0L, () -> this.read(target), 0);
+		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(picture, target, 0L, 0);
+		RenderSystem.queueFencedTask(() -> this.read(target));
 	}
 
 	private void read(GpuBuffer buffer) {

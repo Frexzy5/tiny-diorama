@@ -1,4 +1,5 @@
-#version 330
+#ifndef TINY_DIORAMA_SCENE_GLSL
+#define TINY_DIORAMA_SCENE_GLSL
 
 layout(std140) uniform SceneInfo {
     mat4 ViewProj;
@@ -30,3 +31,5 @@ vec3 worldPosition(vec2 uv, float depth) {
     vec4 p = InvViewProj * vec4(uv * 2.0 - 1.0, clipDepth(depth), 1.0);
     return p.xyz / p.w;
 }
+
+#endif

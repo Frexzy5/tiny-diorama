@@ -1,5 +1,6 @@
 package dev.tinydiorama;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -23,7 +24,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 /** The photo mode: shows the miniature on the whole screen, with a small menu on the left. */
 final class DioramaScreen extends Screen {
@@ -159,7 +159,7 @@ final class DioramaScreen extends Screen {
 		boolean filming = this.isFilming();
 		this.children().forEach(child -> {
 			if (child instanceof AbstractWidget widget) {
-				widget.visible = !this.menuHidden;
+				widget.setVisible(!this.menuHidden);
 				widget.active = !filming;
 			}
 		});
@@ -341,7 +341,7 @@ final class DioramaScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractBackground(GuiGraphicsExtractor graphics) {
 		if (this.rebuildAt != 0L && Util.getMillis() >= this.rebuildAt) {
 			this.rebuild();
 		}
@@ -356,8 +356,8 @@ final class DioramaScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
 		if (this.scene == null) {
 			String key = this.problem != null ? this.problem : "building";
 			graphics.centeredText(this.font, Component.translatable("tiny-diorama." + key), this.width / 2, this.height / 2 - 4, 0xFFFFFFFF);
@@ -388,7 +388,7 @@ final class DioramaScreen extends Screen {
 			return true;
 		}
 		this.setFocused(null);
-		if (this.scene != null && (event.button() == 0 || event.button() == 1)) {
+		if (this.scene != null && (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT)) {
 			this.dragButton = event.button();
 			this.dragged = 0.0;
 			return true;
@@ -402,17 +402,17 @@ final class DioramaScreen extends Screen {
 			return super.mouseDragged(event, dx, dy);
 		}
 		this.dragged += Math.abs(dx) + Math.abs(dy);
-		if (this.dragButton == 0) {
+		if (this.dragButton == InputConstants.MOUSE_BUTTON_LEFT) {
 			this.yaw = Mth.wrapDegrees(this.yaw + (float)dx * 0.5F);
-			this.pitch = Mth.clamp(this.pitch + (float)dy * 0.5F, 3.0F, 89.0F);
+			this.pitch = Math.clamp(this.pitch + (float)dy * 0.5F, 3.0F, 89.0F);
 		} else {
 			DioramaCamera camera = this.camera();
 			float blocksPerPixel = 2.0F * camera.distance() * (float)Math.tan(DioramaCamera.FOV / 2.0F) / this.height;
 			Vector3f move = camera.toModel(-(float)dx * blocksPerPixel, (float)dy * blocksPerPixel, 0.0F);
 			float limit = this.scene.world.size;
-			this.targetX = Mth.clamp(this.targetX + move.x, 0.0F, limit);
-			this.targetY = Mth.clamp(this.targetY + move.y, 0.0F, this.scene.world.height);
-			this.targetZ = Mth.clamp(this.targetZ + move.z, 0.0F, limit);
+			this.targetX = Math.clamp(this.targetX + move.x, 0.0F, limit);
+			this.targetY = Math.clamp(this.targetY + move.y, 0.0F, this.scene.world.height);
+			this.targetZ = Math.clamp(this.targetZ + move.z, 0.0F, limit);
 		}
 		return true;
 	}
@@ -421,7 +421,7 @@ final class DioramaScreen extends Screen {
 	public boolean mouseReleased(MouseButtonEvent event) {
 		if (this.dragButton == event.button()) {
 			this.dragButton = -1;
-			if (event.button() == 0 && this.dragged < 3.0 && this.scene != null) {
+			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.dragged < 3.0 && this.scene != null) {
 				this.focusAt(event.x(), event.y());
 			}
 			return true;
@@ -453,7 +453,7 @@ final class DioramaScreen extends Screen {
 		if (super.mouseScrolled(x, y, scrollX, scrollY)) {
 			return true;
 		}
-		this.zoom = Mth.clamp(this.zoom * (float)Math.pow(1.15, scrollY), 0.5F, 12.0F);
+		this.zoom = Math.clamp(this.zoom * (float)Math.pow(1.15, scrollY), 0.5F, 12.0F);
 		return true;
 	}
 
@@ -472,7 +472,7 @@ final class DioramaScreen extends Screen {
 			this.moveCutout(event.isRight() ? 1 : event.isLeft() ? -1 : 0, event.isUp() ? 1 : event.isDown() ? -1 : 0);
 			return true;
 		}
-		if (event.key() == GLFW.GLFW_KEY_H) {
+		if (event.key() == InputConstants.KEY_H) {
 			this.menuHidden = !this.menuHidden;
 			this.updateMenu();
 			return true;

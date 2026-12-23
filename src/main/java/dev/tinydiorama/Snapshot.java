@@ -192,7 +192,7 @@ final class Snapshot implements BlockAndTintGetter {
 		} else {
 			this.focusX = (float)(player.getX() - this.originX);
 			this.focusZ = (float)(player.getZ() - this.originZ);
-			this.focusY = (float)Mth.clamp(player.getY() + 1.0 - this.originY, 1.0, this.height);
+			this.focusY = (float)Math.clamp(player.getY() + 1.0 - this.originY, 1.0, this.height);
 		}
 		this.addEntities();
 		for (BlockEntityFigure figure : this.blockEntities) {

@@ -136,37 +136,27 @@ final class MeshBuilder implements AutoCloseable {
 		FluidState fluid = state.getFluidState();
 		if (!fluid.isEmpty()) {
 			// Fluids are emitted relative to their chunk section.
-			fluidRenderer.tesselate(world, pos, layer -> {
-				QuadBuffer buffer = this.layer(layer);
-				moveToSection(buffer, world, pos);
-				return buffer;
+			float sectionX = (pos.getX() & ~15) - world.originX;
+			float sectionY = (pos.getY() & ~15) - world.originY;
+			float sectionZ = (pos.getZ() & ~15) - world.originZ;
+			fluidRenderer.tesselate(world, pos, (layer, x, y, z, quad, color, brightness, light) -> {
+				this.layer(layer).addFluidQuad(sectionX + x, sectionY + y, sectionZ + z, quad, color, brightness, light);
+				if (lamp) {
+					this.lamps.addFluidQuad(sectionX + x, sectionY + y, sectionZ + z, quad, color, brightness, light);
+				}
 			}, state, fluid);
-			for (QuadBuffer buffer : this.layers.values()) {
-				buffer.offsetX = buffer.offsetY = buffer.offsetZ = 0.0F;
-			}
-			if (lamp) {
-				moveToSection(this.lamps, world, pos);
-				fluidRenderer.tesselate(world, pos, layer -> this.lamps, state, fluid);
-				this.lamps.offsetX = this.lamps.offsetY = this.lamps.offsetZ = 0.0F;
-			}
 		}
 		if (state.getRenderShape() == RenderShape.MODEL) {
 			blockRenderer.tesselateBlock(
 					(x, y, z, quad, instance) -> {
-						this.layer(quad.materialInfo().layer()).putBlockBakedQuad(x, y, z, quad, instance);
+						this.layer(quad.materialInfo().layer()).addBlockQuad(x, y, z, quad, instance);
 						if (lamp) {
-							this.lamps.putBlockBakedQuad(x, y, z, quad, instance);
+							this.lamps.addBlockQuad(x, y, z, quad, instance);
 						}
 					},
 					pos.getX() - world.originX, pos.getY() - world.originY, pos.getZ() - world.originZ, world, pos, state, blockModels.get(state),
 					state.getSeed(pos));
 		}
-	}
-
-	private static void moveToSection(QuadBuffer buffer, Snapshot world, BlockPos pos) {
-		buffer.offsetX = (pos.getX() & ~15) - world.originX;
-		buffer.offsetY = (pos.getY() & ~15) - world.originY;
-		buffer.offsetZ = (pos.getZ() & ~15) - world.originZ;
 	}
 
 	static float standHeight(int size, Settings.Shape shape) {

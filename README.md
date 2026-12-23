@@ -25,7 +25,7 @@
 
 ## Installation
 
-Requires Minecraft 26.2, [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api).
+Requires Minecraft 26.4.1, [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api).
 Download the jar from [Releases](https://github.com/Frexzy5/tiny-diorama/releases/latest) and put it into your `mods` folder. The mod is client-side only.
 
 Videos work out of the box on Windows. On Linux and macOS, [ffmpeg](https://ffmpeg.org) has to be installed.

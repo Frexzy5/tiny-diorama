@@ -1,9 +1,13 @@
 package dev.tinydiorama;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.nio.ByteBuffer;
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.util.ARGB;
+import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
@@ -21,10 +25,6 @@ final class QuadBuffer implements VertexConsumer, AutoCloseable {
 	private long capacity;
 	private int vertices;
 	private long current;
-	/** Added to every position; the fluid renderer only emits section-relative coordinates. */
-	float offsetX;
-	float offsetY;
-	float offsetZ;
 
 	int quads() {
 		return this.vertices / 4;
@@ -55,14 +55,33 @@ final class QuadBuffer implements VertexConsumer, AutoCloseable {
 		this.vertices = 0;
 	}
 
+	void addBlockQuad(float x, float y, float z, BakedQuad quad, QuadInstance instance) {
+		int emission = quad.materialInfo().lightEmission();
+		for (int i = 0; i < 4; i++) {
+			this.addCorner(x, y, z, quad, i, ARGB.scaleRGB(instance.getColor(), instance.getBrightness(i)), instance.getLightCoordsWithEmission(i, emission));
+		}
+	}
+
+	void addFluidQuad(float x, float y, float z, BakedQuad quad, int color, int brightness, int light) {
+		for (int i = 0; i < 4; i++) {
+			this.addCorner(x, y, z, quad, i, ARGB.scaleRGB(color, brightness), light);
+		}
+	}
+
+	private void addCorner(float x, float y, float z, BakedQuad quad, int corner, int color, int light) {
+		Vector3fc position = quad.position(corner);
+		long uv = quad.packedUV(corner);
+		this.addVertex(x + position.x(), y + position.y(), z + position.z()).setColor(color).setUv(UVPair.unpackU(uv), UVPair.unpackV(uv)).setLight(light);
+	}
+
 	@Override
 	public VertexConsumer addVertex(float x, float y, float z) {
 		this.reserve(1);
 		this.current = this.address + (long)this.vertices * STRIDE;
 		this.vertices++;
-		MemoryUtil.memPutFloat(this.current, x + this.offsetX);
-		MemoryUtil.memPutFloat(this.current + 4, y + this.offsetY);
-		MemoryUtil.memPutFloat(this.current + 8, z + this.offsetZ);
+		MemoryUtil.memPutFloat(this.current, x);
+		MemoryUtil.memPutFloat(this.current + 4, y);
+		MemoryUtil.memPutFloat(this.current + 8, z);
 		return this;
 	}
 
@@ -96,6 +115,11 @@ final class QuadBuffer implements VertexConsumer, AutoCloseable {
 
 	@Override
 	public VertexConsumer setUv1(int u, int v) {
+		return this;
+	}
+
+	@Override
+	public VertexConsumer setUv3(float u, float v) {
 		return this;
 	}
 

@@ -1,14 +1,16 @@
 package dev.tinydiorama;
 
-import com.mojang.blaze3d.IndexType;
-import com.mojang.blaze3d.PrimitiveTopology;
-import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.IndexType;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
+import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -94,42 +96,59 @@ final class DioramaMesh implements AutoCloseable {
 		return result;
 	}
 
-	void drawOpaque() {
-		draw(this.solid, RenderTypes.solidMovingBlock());
-		draw(this.cutout, RenderTypes.cutoutMovingBlock());
+	/** Everything that writes to the GPU has to happen before a render pass starts, so drawing takes two steps. */
+	interface Draw {
+		void run(RenderPass pass);
+	}
+
+	Draw opaque() {
+		Draw solid = prepare(this.solid, RenderTypes.solidMovingBlock());
+		Draw cutout = prepare(this.cutout, RenderTypes.cutoutMovingBlock());
+		return pass -> {
+			solid.run(pass);
+			cutout.run(pass);
+		};
 	}
 
 	/** Only what gives off light. */
-	void drawLamps() {
-		draw(this.lamps, RenderTypes.cutoutMovingBlock());
+	Draw lamps() {
+		return prepare(this.lamps, RenderTypes.cutoutMovingBlock());
 	}
 
-	private static void draw(List<Layer> layers, RenderType type) {
+	private static Draw prepare(List<Layer> layers, RenderType type) {
 		if (layers.isEmpty()) {
-			return;
+			return pass -> { };
 		}
 		PreparedRenderType prepared = type.prepare();
 		RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-		for (Layer layer : layers) {
-			for (int first = 0; first < layer.quads; first += QUADS_PER_DRAW) {
-				int count = Math.min(QUADS_PER_DRAW, layer.quads - first) * 6;
-				GpuBuffer indexBuffer = indices.getBuffer(count);
-				prepared.drawFromBuffer(layer.vertices, indexBuffer, indices.type(), first * 4, 0, count);
+		int most = layers.stream().mapToInt(Layer::quads).max().orElse(0);
+		GpuBuffer indexBuffer = indices.getBuffer(Math.min(QUADS_PER_DRAW, most) * 6);
+		IndexType indexType = indices.type();
+		return pass -> {
+			for (Layer layer : layers) {
+				for (int first = 0; first < layer.quads; first += QUADS_PER_DRAW) {
+					int count = Math.min(QUADS_PER_DRAW, layer.quads - first) * 6;
+					prepared.drawFromBuffer(info(layer.vertices, indexBuffer, indexType, first * 4, count), pass);
+				}
 			}
-		}
+		};
+	}
+
+	private static StagedVertexBuffer.ExecuteInfo info(GpuBuffer vertices, GpuBuffer indices, IndexType type, int firstVertex, int count) {
+		return new StagedVertexBuffer.ExecuteInfo(vertices, indices, type, firstVertex, 0, count, PrimitiveTopology.QUADS);
 	}
 
 	/** @param towardsViewer unit vector in model space pointing at the viewer */
-	void drawTranslucent(Vector3f towardsViewer) {
+	Draw translucent(Vector3f towardsViewer) {
 		if (this.translucent == null) {
-			return;
+			return pass -> { };
 		}
 		boolean turned = this.translucent.quads <= MAX_RESORTED_QUADS && this.sortedFor.dot(towardsViewer) < RESORT_COS;
 		if (this.sortedIndices == null || turned) {
 			this.sort(towardsViewer);
 		}
-		RenderTypes.translucentMovingBlock().prepare()
-				.drawFromBuffer(this.translucent.vertices, this.sortedIndices, IndexType.INT, 0, 0, this.translucent.quads * 6);
+		PreparedRenderType prepared = RenderTypes.translucentMovingBlock().prepare();
+		return pass -> prepared.drawFromBuffer(info(this.translucent.vertices, this.sortedIndices, IndexType.INT, 0, this.translucent.quads * 6), pass);
 	}
 
 	private void sort(Vector3f dir) {
