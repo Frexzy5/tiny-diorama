@@ -51,7 +51,7 @@ Photos and videos are saved in your `screenshots` folder.
 - Shader packs do not affect the model, it has its own lighting.
 - Particles and beacon beams are left out, and mobs stand still in videos.
 - Only loaded chunks can be shown.
-- Not tested yet: version 1.1.1 on a real multiplayer server, and videos on Linux and macOS.
+- Not tested yet: videos on Linux and macOS.
 
 ## Building
 
