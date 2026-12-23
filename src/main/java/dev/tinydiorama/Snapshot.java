@@ -3,6 +3,7 @@ package dev.tinydiorama;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -49,10 +50,13 @@ final class Snapshot implements BlockAndTintGetter {
 	record EntityFigure(EntityRenderState state, float x, float y, float z) {
 	}
 
+	/** The own world is always shown as it is. Replaced by the tests. */
+	static BooleanSupplier onServer = () -> !Minecraft.getInstance().hasSingleplayerServer();
+
 	private final ClientLevel level;
 	private final int minY;
 	private final boolean round;
-	private final boolean cave;
+	final boolean cave;
 	private final int secX;
 	private final int secY;
 	private final int secZ;
@@ -64,6 +68,8 @@ final class Snapshot implements BlockAndTintGetter {
 	private final @Nullable DataLayer[] skyLight;
 	/** Highest non-air block per column. Whatever lies above is open to the sky once the cut-out is taken. */
 	private final int[] columnTop;
+	/** On servers: what is out of sight in the real world and must not be revealed by cutting the land open. */
+	private final @Nullable HiddenBlocks hidden;
 
 	/** How far the cut-out was moved away from the player. */
 	final int shiftX;
@@ -175,6 +181,10 @@ final class Snapshot implements BlockAndTintGetter {
 			}
 		}
 
+		this.hidden = onServer.getAsBoolean() ? new HiddenBlocks(this, level, player.blockPosition()) : null;
+		if (this.hidden != null) {
+			this.blockEntities.removeIf(figure -> this.hidden.contains((int)figure.x, (int)figure.y, (int)figure.z));
+		}
 		this.columnTop = new int[size * size];
 		for (int x = 0; x < size; x++) {
 			for (int z = 0; z < size; z++) {
@@ -204,7 +214,7 @@ final class Snapshot implements BlockAndTintGetter {
 		return this.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
 	}
 
-	private int surface(int x, int z) {
+	int surface(int x, int z) {
 		LevelChunk chunk = this.chunk(x >> 4, z >> 4);
 		return chunk == null ? this.minY - 1 : chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15);
 	}
@@ -235,7 +245,7 @@ final class Snapshot implements BlockAndTintGetter {
 	}
 
 	/** In model coordinates. */
-	private boolean inside(int x, int z) {
+	boolean inside(int x, int z) {
 		if (x < 0 || z < 0 || x >= this.size || z >= this.size) {
 			return false;
 		}
@@ -255,6 +265,14 @@ final class Snapshot implements BlockAndTintGetter {
 		if (!this.inside(x, y, z)) {
 			return y < 0 ? FLOOR : AIR;
 		}
+		if (this.hidden != null && this.hidden.contains(x, y, z)) {
+			return this.hidden.replace(this.stored(x, y, z), y + this.originY);
+		}
+		return this.stored(x, y, z);
+	}
+
+	/** The real block. */
+	BlockState stored(int x, int y, int z) {
 		int wx = x + this.originX;
 		int wy = y + this.originY;
 		int wz = z + this.originZ;
@@ -299,7 +317,8 @@ final class Snapshot implements BlockAndTintGetter {
 			int x = entity.getBlockX() - this.originX;
 			int y = entity.getBlockY() - this.originY;
 			int z = entity.getBlockZ() - this.originZ;
-			if (this.entities.size() >= MAX_ENTITIES || !this.inside(x, y, z) || entity.isSpectator()) {
+			if (this.entities.size() >= MAX_ENTITIES || !this.inside(x, y, z) || entity.isSpectator()
+					|| this.hidden != null && this.hidden.contains(x, y, z)) {
 				continue;
 			}
 			try {

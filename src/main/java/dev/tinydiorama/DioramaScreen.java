@@ -210,6 +210,10 @@ final class DioramaScreen extends Screen {
 		float z = right * Mth.sin(angle) - away * Mth.cos(angle);
 		int step = Math.max(1, Settings.size / 16);
 		int limit = Math.max(0, this.minecraft.options.getEffectiveRenderDistance() * 16 - Settings.size / 2);
+		if (Snapshot.onServer.getAsBoolean() && this.scene != null && this.scene.world.cave) {
+			// Under a roof only the surroundings of the player are known, so the player stays in the picture.
+			limit = Math.min(limit, Settings.size / 3);
+		}
 		if (Math.abs(x) > Math.abs(z)) {
 			this.shiftX = Math.clamp(this.shiftX + (x > 0.0F ? step : -step), -limit, limit);
 		} else {

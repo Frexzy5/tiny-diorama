@@ -25,6 +25,8 @@
 
 ## Installation
 
+On servers, blocks that are out of sight, such as ores and closed caves, are shown as plain ground. Your own worlds are shown as they are.
+
 Requires Minecraft 26.3, [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api).
 Download the jar from [Releases](https://github.com/Frexzy5/tiny-diorama/releases/latest) and put it into your `mods` folder. The mod is client-side only.
 
